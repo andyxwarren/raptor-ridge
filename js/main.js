@@ -7,6 +7,7 @@ import { rng, ringMesh, blobShadow, dotSprite, emojiSprite, glowDisc, picSprite,
 import { MAP, areaAt, buildArea, makeCamp, pushWalls, inWater } from './land.js';
 import { makeSky } from './weather.js';
 import { makeBosses } from './bosses.js';
+import { quality, fit } from './quality.js';
 import { save as store, PLAYERS, MAX, isTest as TEST } from './save.js';
 
 const $ = id => document.getElementById(id), V2 = (x, z) => ({ x, z }), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -46,13 +47,13 @@ const stat = {
 };
 
 // ---------- three.js ----------
-// after a crash the picture starts softer, which needs far less memory
-const canvas = $('view'), light = Trouble.crashes; let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: !light, powerPreference: 'high-performance', preserveDrawingBuffer: TEST }); }
+// smooth edges take four times the memory, so they go only after a second crash
+const canvas = $('view'); let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.crashes < 2, powerPreference: 'high-performance', preserveDrawingBuffer: TEST }); }
 catch (e) { Trouble.tell('This device can’t draw the game’s 3D pictures. On an iPad, look for an update in Settings, General, Software Update.', e.message); throw e; }
 canvas.addEventListener('webglcontextlost', () => { if (playing) save(); setTimeout(() => { if (renderer.getContext().isContextLost()) Trouble.tell('The device ran short of memory. Your game is saved.', 'drawing stopped'); }, 4000); });
 canvas.addEventListener('webglcontextrestored', () => Trouble.clear());
-let pixelCap = Math.min(window.devicePixelRatio || 1, [2, 1.5, 1][light]); try { pixelCap = Math.min(pixelCap, +localStorage.getItem('raptor-ridge-sharp') || 9); } catch (e) { }
+let pixelCap = Math.min(window.devicePixelRatio || 1, quality.light ? 1 : 2); try { pixelCap = Math.min(pixelCap, +localStorage.getItem('raptor-ridge-sharp') || 9); } catch (e) { }
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#9ad0ee'); scene.fog = new THREE.Fog('#9ad0ee', 62, 118);
 const camera = new THREE.PerspectiveCamera(38, 1, 1, 170);
 const sky = makeSky(scene), fx = makeFx(scene);
@@ -71,7 +72,7 @@ const drops = () => [HOME.nest, ...land.filter(l => l && l.a.i && l.camp).map(l 
 const near = (list, p) => list.reduce((b, o) => !b || dist(o, p) < dist(b, p) ? o : b, null);
 
 // ---------- things made in code ----------
-const strawTex = new THREE.TextureLoader().load('ground/straw.webp', t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1); });
+const strawTex = new THREE.TextureLoader().load('ground/straw.webp', t => { fit(t).colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1); });
 function makeNest(p, r = 2.6, ring = '#ffffff') {
   const g = new THREE.Group(), straw = new THREE.Mesh(new THREE.TorusGeometry(1, .4, 7, 16), new THREE.MeshLambertMaterial({ color: '#fff4dc', map: strawTex })); straw.rotation.x = Math.PI / 2; straw.position.y = .3; straw.scale.set(1, 1, .8);
   const inner = new THREE.Mesh(new THREE.CircleGeometry(1, 14), new THREE.MeshLambertMaterial({ color: '#a98a5c', map: strawTex })); inner.rotation.x = -Math.PI / 2; inner.position.y = .18; g.add(straw, inner);
@@ -92,7 +93,7 @@ function hamGeo() {
 function makeFarm(p) {
   const g = new THREE.Group(), wood = new THREE.MeshLambertMaterial({ color: '#9a6a3a' }), soil = new THREE.Mesh(new THREE.CircleGeometry(3, 20), new THREE.MeshLambertMaterial({ color: '#8a6238' })); soil.rotation.x = -Math.PI / 2; soil.position.y = .05; g.add(soil);
   for (let i = 0; i < 12; i++) { if (i === 3) continue; const a = i / 12 * 6.283, post = new THREE.Mesh(new THREE.CylinderGeometry(.14, .16, 1.3, 6), wood); post.position.set(Math.cos(a) * 3.2, .65, Math.sin(a) * 3.2); g.add(post); if (i === 2) continue; const a2 = (i + .5) / 12 * 6.283, rail = new THREE.Mesh(new THREE.BoxGeometry(1.75, .16, .1), wood); rail.position.set(Math.cos(a2) * 3.1, .8, Math.sin(a2) * 3.1); rail.rotation.y = -a2 + Math.PI / 2; g.add(rail); }
-  const pile = new THREE.Group(); hamGeo(); for (let i = 0; i < 26; i++) { const h = new THREE.Mesh(hamGeo.g, hamMat), up = Math.floor(i / 11); h.position.set((rand() - .5) * (3.2 - up), .3 + up * .5, (rand() - .5) * (3.2 - up)); h.rotation.y = rand() * 6; h.scale.setScalar(1.2); pile.add(h); }
+  hamGeo(); const pile = new THREE.InstancedMesh(hamGeo.g, hamMat, 26), h = new THREE.Object3D(); pile.frustumCulled = false; for (let i = 0; i < 26; i++) { const up = Math.floor(i / 11); h.position.set((rand() - .5) * (3.2 - up), .3 + up * .5, (rand() - .5) * (3.2 - up)); h.rotation.y = rand() * 6; h.scale.setScalar(1.2); h.updateMatrix(); pile.setMatrixAt(i, h.matrix); }
   g.add(pile, ringMesh(3.4, '#ffe0e0')); g.position.set(p.x, 0, p.z); scene.add(g); return { g, pile };
 }
 function makeBot(color = '#cfd6dc') {
@@ -181,14 +182,14 @@ function updatePlants(dt) {
   const walkers = [leader, ...pals], leafCol = [['#7ecb4a', '#b8e06a'], ['#e0c060', '#c8a040'], ['#5ac85a', '#a8f08a'], ['#c87a4a', '#8a5a4a']][leader.area];
   for (const l of land) { if (!l || !l.group.visible) continue; for (const f of l.plants) for (let i = 0; i < f.spots.length; i++) {
     const s = f.spots[i];
-    if (f.t[i] <= 0) { if (!leader.moving || Math.abs(s.x - leader.x) > 12 || Math.abs(s.z - leader.z) > 12 || !walkers.some(w => Math.abs(w.x - s.x) < 1.3 && Math.abs(w.z - s.z) < 1.3)) continue; f.t[i] = .7; if (!f.base[i]) { f.base[i] = new THREE.Matrix4(); f.mesh.getMatrixAt(i, f.base[i]); } if (performance.now() - (updatePlants.at || 0) > 350) { updatePlants.at = performance.now(); sfx.rustle(); } fx.burst(s.x, .8, s.z, { n: 3, colors: leafCol, speed: 2.5, up: 3, time: .6, size: .5, g: 7, puff: true }); }
-    f.t[i] -= dt; const t = Math.max(0, f.t[i]); pR.makeRotationZ(Math.sin(t * 34) * .3 * t / .7); pM.multiplyMatrices(f.base[i], pR); f.mesh.setMatrixAt(i, pM); f.mesh.instanceMatrix.needsUpdate = true; } }
+    if (f.t[i] <= 0) { if (!leader.moving || Math.abs(s.x - leader.x) > 12 || Math.abs(s.z - leader.z) > 12 || !walkers.some(w => Math.abs(w.x - s.x) < 1.3 && Math.abs(w.z - s.z) < 1.3)) continue; f.t[i] = .7; if (!f.base[i]) { f.base[i] = new THREE.Matrix4(); f.set.get(i, f.base[i]); } if (performance.now() - (updatePlants.at || 0) > 350) { updatePlants.at = performance.now(); sfx.rustle(); } fx.burst(s.x, .8, s.z, { n: 3, colors: leafCol, speed: 2.5, up: 3, time: .6, size: .5, g: 7, puff: true }); }
+    f.t[i] -= dt; const t = Math.max(0, f.t[i]); pR.makeRotationZ(Math.sin(t * 34) * .3 * t / .7); pM.multiplyMatrices(f.base[i], pR); f.set.put(i, pM); } }
 }
 const flies = [];
 function makeButterflies() { ['#ffd24a', '#ff8ac8', '#8ad8ff', '#ffffff'].forEach(col => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); g.fillStyle = col; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(16 + s * 7, 12, 7, 9, s * .5, 0, 7); g.fill(); g.beginPath(); g.ellipse(16 + s * 5, 23, 5, 5, 0, 0, 7); g.fill(); } g.fillStyle = '#3a2a1a'; g.fillRect(15, 6, 2, 22); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }); for (let i = 0; i < 3; i++) { const sp = new THREE.Sprite(m); scene.add(sp); flies.push({ sp, cx: 1e6, cz: 0, a: Math.random() * 6.28, r: 1 + Math.random() * 2.5, v: .6 + Math.random() * .8, ph: Math.random() * 6.28 }); } }); }
 function updateButterflies(dt, now) {
   const show = sky.night < .5 && leader.area !== 3;
-  for (const b of flies) { b.sp.visible = show; if (!show) continue; if (Math.abs(b.cx - leader.x) > 26 || Math.abs(b.cz - leader.z) > 30) { const a = Math.random() * 6.28, d = 8 + Math.random() * 14; b.cx = leader.x + Math.cos(a) * d; b.cz = leader.z + Math.sin(a) * d; } b.a += dt * b.v; b.cx += Math.sin(now / 3000 + b.ph) * dt * .6; b.sp.position.set(b.cx + Math.cos(b.a) * b.r, 1.3 + Math.sin(now / 350 + b.ph) * .5, b.cz + Math.sin(b.a * 1.3) * b.r); b.sp.scale.set(.15 + .5 * Math.abs(Math.sin(now / 55 + b.ph)), .6, 1); }
+  for (const [i, b] of flies.entries()) { b.sp.visible = show && !(quality.light && i % 3); if (!b.sp.visible) continue; if (Math.abs(b.cx - leader.x) > 26 || Math.abs(b.cz - leader.z) > 30) { const a = Math.random() * 6.28, d = 8 + Math.random() * 14; b.cx = leader.x + Math.cos(a) * d; b.cz = leader.z + Math.sin(a) * d; } b.a += dt * b.v; b.cx += Math.sin(now / 3000 + b.ph) * dt * .6; b.sp.position.set(b.cx + Math.cos(b.a) * b.r, 1.3 + Math.sin(now / 350 + b.ph) * .5, b.cz + Math.sin(b.a * 1.3) * b.r); b.sp.scale.set(.15 + .5 * Math.abs(Math.sin(now / 55 + b.ph)), .6, 1); }
 }
 const popAt = {}; function popText(x, z, text, color = '#fff') { const s = screenOf(x, 3, z); if (!s.on || TEST) return; const e = document.createElement('div'); e.className = 'pop'; e.textContent = text; e.style.cssText = `left:${clamp(s.x, 90, window.innerWidth - 90)}px;top:${s.y}px;color:${color}`; document.body.appendChild(e); setTimeout(() => e.remove(), 1100); }
 
@@ -327,14 +328,14 @@ function updatePals(dt) {
     p.spT = (p.spT === undefined ? 2 + i * 1.3 : p.spT) - dt; if (attack && t.alive && !t.k.small && dd < (t.boss ? 6 : 3.5) && p.spT <= 0) special(p, t);
     p.hop = Math.max(0, p.hop - dt * 2.4); p.twirl = Math.max(0, (p.twirl || 0) - dt); p.d.root.position.set(p.x, Math.sin(p.hop * Math.PI) * 1.6, p.z); p.d.root.rotation.y = p.rot + p.twirl * 21; p.d.halo.material.opacity = (.55 + sky.night * .25) / (1 + pals.length * .22); if (p.d.spin) p.d.spin.rotation.y += dt * 9; p.d.mixer.update(dt);
   });
-  for (const r of resting) { r.d.root.visible = dist(r, leader) < 48; if (r.d.root.visible) r.d.mixer.update(dt); }
+  for (const r of resting) { r.d.root.visible = inView(r.x, r.z, r.d.length + 1); if (r.d.root.visible) r.d.mixer.update(dt); }
 }
 function updateRivals(dt) {
   const pow = stat.power();
   for (const c of creatures) {
     if (c.boss) continue; const dl = Math.abs(c.z - leader.z) > 60 ? 99 : dist(c, leader), d = c.d;
     if (c.state === 'gone') { c.t -= dt; if (c.t <= 0 && dl > 30) { c.alive = true; c.hp = c.maxHp = c.k.hp * DIFF[S.diff].hp; c.state = 'idle'; c.aggro = false; c.stun = 0; c.x = c.sx; c.z = c.sz; d.root.scale.setScalar(1); c.stars.visible = false; c.sign.visible = true; } continue; }
-    if (dl > 46 && c.state !== 'flee') { d.root.visible = false; if (c.hp < c.maxHp && c.alive) { c.hp = c.maxHp; c.aggro = false; } continue; } d.root.visible = true;
+    if (dl > 46 && c.state !== 'flee') { d.root.visible = false; if (c.hp < c.maxHp && c.alive) { c.hp = c.maxHp; c.aggro = false; } continue; } d.root.visible = inView(c.x, c.z, d.length + 1.5);
     if (c.stun > 0 && c.alive) { c.stun -= dt; c.stars.visible = c.stun > 0; anim(d, 'Idle'); d.root.position.set(c.x, 0, c.z); d.mixer.update(dt); continue; }
     if (c.state === 'dizzy') { c.t += dt; c.rot += dt * 9; c.stars.material.rotation += dt * 6; if (c.t > .8) { c.state = 'flee'; c.t = 0; anim(d, 'Run'); } }
     else if (c.state === 'flee') { c.t += dt; c.rot = turnTo(c.rot, Math.atan2(c.x - leader.x, c.z - leader.z), dt, 8); c.x += Math.sin(c.rot) * 7 * dt; c.z += Math.cos(c.rot) * 7 * dt; d.root.scale.setScalar(Math.max(.01, 1 - c.t / 1.3)); if (c.t > 1.3) { c.state = 'gone'; c.t = 22; d.root.visible = false; } }
@@ -345,7 +346,7 @@ function updateRivals(dt) {
       else { c.t -= dt; if (c.t <= 0) { c.t = 2 + Math.random() * 4; c.wander = Math.random() < .6 ? V2(c.sx + (Math.random() - .5) * 10, c.sz + (Math.random() - .5) * 10) : null; } if (c.wander && dist(c, c.wander) > .6) { c.rot = turnTo(c.rot, Math.atan2(c.wander.x - c.x, c.wander.z - c.z), dt, 4); c.x += Math.sin(c.rot) * c.speed * dt; c.z += Math.cos(c.rot) * c.speed * dt; anim(d, 'Walk'); } else anim(d, 'Idle'); }
       pushOut(c, c.r * .6); c.sign.material = c.k.power <= pow * .6 ? signMats.g : c.k.power <= pow * 1.3 ? signMats.y : signMats.r;
     }
-    c.pulse = Math.max(0, c.pulse - dt * 6); if (c.state === 'idle') d.body.scale.setScalar(d.baseScale * (1 + c.pulse * .12)); d.root.position.set(c.x, 0, c.z); d.root.rotation.y = c.rot; d.mixer.update(dt);
+    c.pulse = Math.max(0, c.pulse - dt * 6); if (c.state === 'idle') d.body.scale.setScalar(d.baseScale * (1 + c.pulse * .12)); d.root.position.set(c.x, 0, c.z); d.root.rotation.y = c.rot; if (d.root.visible) d.mixer.update(dt);
   }
 }
 let cineAt = null;
@@ -386,7 +387,7 @@ function updateBot(dt) {
 const farmCap = () => 30 * (1 + S.build.farm * .7) * stat.foodScale();
 function updatePlaces(dt) {
   for (const p of drops()) if (S.cargo > 0 && dist(leader, p) < 3.6) { const n = S.cargo; S.food += n; S.cargo = 0; sfx.drop(); sfx.coin(); toast(`+${fmt(n)} 🍖`); fx.burst(p.x, .8, p.z, { n: Math.min(40, 12 + n), colors: GOLD, speed: 3.5, up: 9, time: 1.1, size: 1.2 }); missionEvent('carry', null, n); save(); }
-  S.farm = Math.min(farmCap(), S.farm + dt * farmCap() / 75); if (Math.abs(leader.z) < 60) farm.pile.children.forEach((h, i) => h.visible = i < Math.round(S.farm / farmCap() * (10 + S.build.farm * 2.7)));
+  S.farm = Math.min(farmCap(), S.farm + dt * farmCap() / 75); if (Math.abs(leader.z) < 60) farm.pile.count = Math.min(26, Math.round(S.farm / farmCap() * (10 + S.build.farm * 2.7)));
   if (dist(leader, HOME.farm) < 3.4 && S.farm >= farmCap() * .12) { const n = Math.floor(S.farm); S.food += n; S.farm -= n; sfx.coin(); toast(`🌾 +${fmt(n)} 🍖`); fx.burst(HOME.farm.x, .8, HOME.farm.z, { n: 24, colors: GOLD, speed: 3, up: 7, time: .9, size: 1.1 }); missionEvent('farm'); }
   for (const e of eggs) { if (e.taken || Math.abs(e.z - leader.z) > 60) continue; e.e.position.y = 1 + Math.sin(performance.now() / 400 + e.x) * .12; if (!carriedEgg && dist(leader, e) < 1.6 + leader.r) { e.taken = true; e.g.visible = false; carriedEgg = e; scene.remove(carriedMesh); carriedMesh = makeEgg(e.kind); scene.add(carriedMesh); sfx.boost(); fx.burst(e.x, 1.2, e.z, { n: 20, colors: RAINBOW, speed: 4, up: 6, time: .9, size: 1.1, g: 5 }); toast('🥚 Take it to a nest!'); } }
   if (carriedEgg) {
@@ -413,7 +414,13 @@ function updateCamera(dt, snap) {
   const portrait = camera.aspect < 1, grow = (1 + pals.length * .035 + S.form * .07 + (boosts.giant ? .12 : 0) + (run.on ? .06 : 0) + (bossNow ? .16 : 0)) * [.84, 1, 1.18][store.db.view + 1], D = (portrait ? 33 : 25) * grow, tilt = 50 * Math.PI / 180, at = cine > 0 && cineAt ? cineAt : leader;
   tmpV.set(at.x, D * Math.sin(tilt), at.z + D * Math.cos(tilt) - (portrait ? 1.5 : .5)); if (snap) camPos.copy(tmpV); else camPos.lerp(tmpV, Math.min(1, dt * (cine > 0 ? 3 : 5))); camera.position.copy(camPos); if (shake > 0) { shake -= dt; camera.position.x += (Math.random() - .5) * shake; camera.position.y += (Math.random() - .5) * shake; }
   camera.lookAt(camPos.x, 0, camPos.z - camPos.y / Math.tan(tilt) + (portrait ? 1.5 : .5));
+  camera.updateMatrixWorld(); view.setFromProjectionMatrix(viewM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  // only the plants and rocks on screen are drawn; the list is made again when the camera has moved a little
+  if (snap || Math.abs(camPos.x - cullAt.x) + Math.abs(camPos.z - cullAt.z) + Math.abs(camPos.y - cullAt.y) > 1.5 || cullAt.n !== built() || cullAt.w !== camera.aspect) { cullAt.copy(camPos); cullAt.n = built(); cullAt.w = camera.aspect; for (const l of land) if (l) l.sets.forEach(s => s.show(inView)); }
 }
+// is a round thing of this radius, standing here, on the screen?
+const view = new THREE.Frustum(), viewM = new THREE.Matrix4(), ball = new THREE.Sphere(), cullAt = new THREE.Vector3(1e9, 0, 0), built = () => land.filter(Boolean).length;
+function inView(x, z, r) { ball.center.set(x, 0, z); ball.radius = r; return view.intersectsSphere(ball); }
 function screenOf(x, y, z) { tmpV.set(x, y, z).project(camera); return { x: (tmpV.x * .5 + .5) * window.innerWidth, y: (-tmpV.y * .5 + .5) * window.innerHeight, on: tmpV.z < 1 && Math.abs(tmpV.x) < 1.05 && Math.abs(tmpV.y) < 1.05 }; }
 // where the arrow points: always the next useful thing
 function bestPrey(kind) { const pow = stat.power(); let b = null, bs = -1; for (const c of creatures) { if (!c.alive || c.boss || (kind && c.kind !== kind)) continue; if (!kind && c.k.power > pow * 1.1) continue; const s = (kind ? 1 : c.k.food / (1 + c.maxHp / (stat.base() * 2 + stat.packAtk() * 1.4) * .5)) / (12 + dist(c, leader)) * (c.area === leader.area ? 1 : .3); if (s > bs) { bs = s; b = c; } } return b; }
@@ -484,7 +491,7 @@ function openMap() {
 }
 function hopTo(x, z) { closePanel(); const l = $('hop'); l.classList.add('on'); sfx.hop(); const i = areaAt(z); const go = () => { moveTo(x, z); leader.area = i; for (const k in boosts) if (k === 'freeze') delete boosts[k]; setTimeout(() => l.classList.remove('on'), 250); fx.burst(x, 1, z, { n: 40, colors: RAINBOW, speed: 6, up: 8, time: 1, size: 1.2 }); }; paused = true; Promise.all([needArea(i), new Promise(r => setTimeout(r, TEST ? 0 : 450))]).then(() => { paused = false; go(); }); if (TEST) { paused = false; go(); } }
 function openMenu() {
-  openPanel('Settings', row('🎚️', `<b>How hard</b>${DIFF[S.diff].name}`, '<button id="diffBtn">Change</button>') + row(store.db.sound ? '🔊' : '🔇', '<b>Sound</b>', `<button id="muteBtn">${store.db.sound ? 'On' : 'Off'}</button>`) + row('🔭', `<b>View</b>${['Close', 'Normal', 'Far'][store.db.view + 1]}`, '<button id="viewBtn">Change</button>') + row('💾', '<b>Your games</b>Saved by itself as you play', '<button id="gamesBtn">Go back</button>') + `<p class="hint">Drag anywhere to run. Hold a second finger to sprint. <br><span id="version">${window.Update && window.Update.about() || $('ver').textContent}</span></p>`, 'menu');
+  openPanel('Settings', row('🎚️', `<b>How hard</b>${DIFF[S.diff].name}`, '<button id="diffBtn">Change</button>') + row(store.db.sound ? '🔊' : '🔇', '<b>Sound</b>', `<button id="muteBtn">${store.db.sound ? 'On' : 'Off'}</button>`) + row('🔭', `<b>View</b>${['Close', 'Normal', 'Far'][store.db.view + 1]}`, '<button id="viewBtn">Change</button>') + row('🖼️', `<b>Picture</b>${quality.light ? 'Lighter, for older iPads' : 'Full'}`, '<button id="lightBtn">Change</button>') + row('💾', '<b>Your games</b>Saved by itself as you play', '<button id="gamesBtn">Go back</button>') + `<p class="hint">Drag anywhere to run. Hold a second finger to sprint. <br><span id="version">${window.Update && window.Update.about() || $('ver').textContent}</span></p>`, 'menu');
 }
 $('panelBody').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const D = b.dataset;
@@ -498,6 +505,7 @@ $('panelBody').addEventListener('click', e => {
   else if (D.go) { const c = AREAS[+D.go].camp; hopTo(c.x, c.z + 5); } else if (D.boss) rematch(+D.boss);
   else if (b.id === 'diffBtn') { S.diff = (S.diff + 1) % 3; creatures.forEach(c => { const f = c.hp / c.maxHp; c.maxHp = c.k.hp * DIFF[S.diff].hp; c.hp = f * c.maxHp; }); openMenu(); save(); }
   else if (b.id === 'muteBtn') { store.db.sound = !store.db.sound; store.put(); openMenu(); sfx.coin(); } else if (b.id === 'viewBtn') { store.db.view = store.db.view === 1 ? -1 : store.db.view + 1; store.put(); openMenu(); } else if (b.id === 'gamesBtn') { save(); location.reload(); }
+  else if (b.id === 'lightBtn') { save(); quality.choose(!quality.light); try { localStorage.removeItem('raptor-ridge-sharp'); } catch (err) { } location.reload(); }
 });
 $('growBtn').addEventListener('click', openGrow); $('packBtn').addEventListener('click', openPack); $('homeBtn').addEventListener('click', openHome); $('mapBtn').addEventListener('click', openMap); $('menuBtn').addEventListener('click', openMenu);
 // what the home looks like after building: extra nests, a shinier bot and a lookout tower
@@ -508,7 +516,7 @@ function homeLook() {
 }
 
 // ---------- the loop ----------
-let last = 0, hudT = 0, saveT = 0, twinkT = 0, fpsT = 0, fpsN = 0;
+let last = 0, hudT = 0, saveT = 0, twinkT = 0, fpsT = 0, fpsN = 0, slowN = 0;
 function twinkle() {
   const j = n => (Math.random() - .5) * n, soft = (x, y, z, colors, o = {}) => fx.burst(x, y, z, { n: 1, colors, speed: .2, up: .8, time: .8, size: 1, g: -.5, ...o }), close = p => Math.abs(p.z - leader.z) < 36;
   for (const e of eggs) if (!e.taken && close(e)) soft(e.x + j(1.4), .6 + Math.random() * 1.6, e.z + j(1.4), WHITE); for (const p of pickups) if (p.sp.visible && close(p)) soft(p.x + j(1.6), .5 + Math.random() * 1.6, p.z + j(1.6), GOLD); for (const c of creatures) if (c.gold && c.alive && close(c)) soft(c.x + j(3), 1 + Math.random() * 2.5, c.z + j(3), GOLD, { size: 1.2 }); for (const e of extras) if (e.spin && close(e.g.position)) soft(e.g.position.x + j(1.6), 1 + Math.random() * 1.6, e.g.position.z + j(1.6), GOLD);
@@ -531,7 +539,7 @@ function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; if (!playing) return; step(dt); if (document.hidden) return;
   if (!paused) { saveT += dt; if (saveT > 6) { saveT = 0; save(); } }
   // if the device is slow, lower the sharpness a little and remember it
-  fpsT += dt; fpsN++; if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = fpsN = 0; if (fps < 42 && pixelCap > 1 && !paused) { pixelCap = Math.max(1, pixelCap - .25); try { localStorage.setItem('raptor-ridge-sharp', pixelCap); } catch (e) { } resize(); } }
+  fpsT += dt; fpsN++; if (fpsT > 3) { const fps = fpsN / fpsT; fpsT = fpsN = 0; if (paused) return; slowN = fps < 32 && pixelCap <= 1 ? slowN + 1 : 0; if (slowN > 3) quality.slow(); const low = quality.light ? .75 : 1; if (fps < 42 && pixelCap > low) { pixelCap = fps < 24 && pixelCap > 1 ? 1 : Math.max(low, pixelCap - .25); try { localStorage.setItem('raptor-ridge-sharp', pixelCap); } catch (e) { } resize(); } }
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && playing) save(); }); window.addEventListener('pagehide', () => { if (playing) save(); });
 

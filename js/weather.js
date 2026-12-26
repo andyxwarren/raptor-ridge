@@ -1,5 +1,6 @@
 // The sky of Raptor Ridge: day and night, and each area's own weather. One small cloud of points that follows the camera.
 import * as THREE from '../lib/three.module.js';
+import { quality } from './quality.js';
 import { landLight, landTime } from './land.js';
 
 const C = c => new THREE.Color(c);
@@ -49,7 +50,7 @@ export function makeSky(scene) {
       const w = WEATHER[area.id]; if (cur !== w) { amount = Math.max(0, amount - dt * 1.5); if (amount <= 0) { cur = w; spell = 8 + Math.random() * 15; on = w.often >= 1; U.uKind.value = w.kind; U.uColor.value.set(w.color); } }
       else { spell -= dt; if (spell <= 0) { on = Math.random() < w.often; spell = 30 + Math.random() * 25; } amount += ((on ? w.n : 0) - amount) * Math.min(1, dt * .6); }
       if (cur) { U.uMove.value.x += cur.vel[0] * dt; U.uMove.value.y += cur.vel[1] * dt; U.uMove.value.z += cur.vel[2] * dt; }
-      U.uAmount.value = amount; U.uMid.value.set(mid.x, 0, mid.z); U.uScale.value = viewH * 1.45; U.uTime.value += dt; pts.visible = amount > .02;
+      U.uAmount.value = amount; U.uMid.value.set(mid.x, 0, mid.z); U.uScale.value = viewH * 1.45; U.uTime.value += dt; pts.visible = amount > .02; geo.setDrawRange(0, quality.light ? 170 : N);
     },
   };
 }

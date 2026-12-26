@@ -1,6 +1,7 @@
 // Sparkles for Raptor Ridge: one small pool of glowing stars, drawn in a single pass,
 // so bursts stay cheap on an older iPad.
 import * as THREE from '../lib/three.module.js';
+import { quality } from './quality.js';
 
 export function makeFx(scene, max = 260) {
   const pos = new Float32Array(max * 3), col = new Float32Array(max * 3), size = new Float32Array(max), fade = new Float32Array(max);
@@ -30,6 +31,7 @@ export function makeFx(scene, max = 260) {
   // n stars at (x, y, z). colors = list to pick from; speed = how fast they fly out; up = extra lift;
   // time = how long they last; size = how big; g = how hard they fall (below 0 floats up); ring = start on a circle of this radius
   function burst(x, y, z, { n = 10, colors = ['#fff6b0'], speed = 4, up = 3, time = .7, size: s = .9, g = 9, ring = 0, puff = false } = {}) {
+    if (quality.light) n = Math.ceil(n * .5);
     for (let k = 0; k < n; k++) {
       const i = next; next = (next + 1) % max;
       const a = Math.random() * 6.283, r = Math.sqrt(Math.random()), sp = speed * (.4 + r * .6);

@@ -103,7 +103,8 @@ const Update = (() => {
     // a game left open for days still hears about new versions
     document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastLook > 60000) look(); });
     setInterval(() => { if (!document.hidden) look(); }, 10 * 60000);
-    look();
+    // let the game start first, so an old iPad isn't doing both at once; look anyway if it hasn't started
+    const begun = Date.now(), wait = setInterval(() => { if (window.__ready || Date.now() - begun > 15000) { clearInterval(wait); setTimeout(look, 3000); } }, 500);
   }
   start();
   return { about };

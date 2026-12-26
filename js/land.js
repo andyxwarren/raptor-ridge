@@ -2,6 +2,7 @@
 // a wall with a gate at its far end, a camp near its start and a ring of stones around its boss.
 import * as THREE from '../lib/three.module.js';
 import { AREAS } from './data.js';
+import { quality, fit } from './quality.js';
 import { rng, fbm, colored, merge, palmGeo, fernGeo, rockGeo, leafGeo, ringMesh, glowDisc, emojiSprite } from './world.js';
 
 export const MAP = { minX: -62, maxX: 62, minZ: AREAS[AREAS.length - 1].z1, maxZ: 30 };
@@ -35,7 +36,7 @@ const SURF = {   // base, soft patches, special, path (names in ground/ground.js
 const TL = new THREE.TextureLoader(), texCache = {};
 const solid = c => { const k = new THREE.Color(c), t = new THREE.DataTexture(new Uint8Array([k.r * 255, k.g * 255, k.b * 255, 255]), 1, 1); t.needsUpdate = true; return t; };
 function surface(name, use) {
-  texCache[name] = texCache[name] || TL.loadAsync(`ground/${name}.webp`).then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; });
+  texCache[name] = texCache[name] || TL.loadAsync(`ground/${name}.webp`).then(t => { fit(t); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = quality.light ? 2 : 4; return t; });
   texCache[name].then(use, () => { });
 }
 export const landLight = { value: new THREE.Color(1.12, 1.1, 1.02) }, landTime = { value: 0 };
@@ -52,7 +53,7 @@ function buildGround(a) {
   const S = SURF[a.id], uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uOrigin: { value: new THREE.Vector2(ox, oz) }, uSize: { value: new THREE.Vector2(W, D) }, uTile: { value: 1 / 9 }, uFlow: { value: a.id === 'swamp' ? 1 : 0 } }]);
   ['t0', 't1', 't2', 't3'].forEach((u, i) => { uniforms[u] = { value: solid(S.c[i]) }; }); uniforms.tSplat = { value: splat }; uniforms.uLight = landLight; uniforms.uTime = landTime;
   const mat = new THREE.ShaderMaterial({
-    uniforms, fog: true,
+    uniforms, fog: true, defines: quality.light ? { LIGHT: 1 } : {},
     vertexShader: `varying vec2 vW;
 #include <fog_pars_vertex>
 void main(){ vW = position.xz; vec4 mvPosition = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mvPosition;
@@ -64,7 +65,11 @@ void main(){ vW = position.xz; vec4 mvPosition = modelViewMatrix * vec4(position
         vec2 uv = vW * uTile; vec3 s = texture2D(tSplat,(vW-uOrigin)/uSize).rgb;
         vec2 fl = uFlow * vec2(sin(uTime*.5 + vW.y*.35), cos(uTime*.4 + vW.x*.3)) * .02;      // swamp water sways
         vec3 e = texture2D(t0,uv*1.13).rgb, g = texture2D(t1,uv).rgb, f = texture2D(t2,uv*.93 + fl).rgb, p = texture2D(t3,uv*1.31).rgb;
+#ifdef LIGHT
+        float big = 1.;
+#else
         float big = texture2D(t0, uv*.083 + .37).g / max(.15, texture2D(t0, uv*.083 + .37, 9.).g);      // slow light and dark patches hide the repeat
+#endif
         float rough = dot(e, vec3(.33)) - dot(g, vec3(.33));          // makes the borders ragged, following the paint
         float wg = smoothstep(.38,.62, s.r + rough*.25), wf = smoothstep(.4,.6, s.g + rough*.2*(1.-uFlow)), wp = smoothstep(.42,.58, s.b - rough*.15);
         float bank = uFlow * smoothstep(.25,.42, s.g) * (1. - smoothstep(.42,.6, s.g));                  // a darker wet edge round the water
@@ -105,13 +110,30 @@ function lilyGeo() { const g = new THREE.CircleGeometry(.7, 12, .3, 5.7); g.rota
 
 const vc = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), glowVc = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#ff6a10', emissiveIntensity: .55 });
 const leafMats = {}, rockMats = {};
-function leafMat(tint) { if (!leafMats[tint]) { const m = leafMats[tint] = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, color: '#55b84a' }); TL.load('ground/leaf.webp', t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t; m.color.set(tint); m.needsUpdate = true; }); } return leafMats[tint]; }
+function leafMat(tint) { if (!leafMats[tint]) { const m = leafMats[tint] = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, color: '#55b84a' }); TL.load('ground/leaf.webp', t => { fit(t).colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m.map = t; m.color.set(tint); m.needsUpdate = true; }); } return leafMats[tint]; }
 function rockMat(name) { if (!rockMats[name]) { const m = rockMats[name] = new THREE.MeshLambertMaterial({ vertexColors: true, color: { rock: '#9b9a95', redrock: '#b8603c', lavarock: '#4a4044' }[name] }); surface(name, t => { m.map = t; m.color.set('#ffffff'); if (name === 'lavarock') { m.emissiveMap = t; m.emissive.set('#ff7a20'); m.emissiveIntensity = .35; } m.needsUpdate = true; }); } return rockMats[name]; }
+
+// Many copies of one thing. Keeps every copy's place, and hands the graphics chip only the ones on screen.
+class Scatter {
+  constructor(meshes, spots, reach) {
+    const n = spots.length, m = meshes[0].instanceMatrix; this.meshes = meshes; this.spots = spots; this.buffer = m; m.setUsage(THREE.DynamicDrawUsage); this.all = m.array.slice(); this.slot = new Int16Array(n).fill(-1);
+    this.r = Float32Array.from(spots, (s, i) => { const a = this.all, o = i * 16; return reach * Math.max(Math.hypot(a[o], a[o + 1], a[o + 2]), Math.hypot(a[o + 4], a[o + 5], a[o + 6])) + 2; });   // 2 = how far the camera moves between looks
+  }
+  get(i, into) { into.fromArray(this.all, i * 16); }
+  put(i, m) { m.toArray(this.all, i * 16); if (this.slot[i] >= 0) { m.toArray(this.buffer.array, this.slot[i] * 16); this.buffer.needsUpdate = true; } }
+  show(inView) {
+    let n = 0; for (let i = 0; i < this.spots.length; i++) {
+      if (!inView(this.spots[i].x, this.spots[i].z, this.r[i])) { this.slot[i] = -1; continue; }
+      this.buffer.array.set(this.all.subarray(i * 16, i * 16 + 16), n * 16); this.slot[i] = n++;
+    }
+    for (const m of this.meshes) { m.count = n; m.visible = n > 0; } this.buffer.needsUpdate = true;
+  }
+}
 
 export const GAP = 6;     // half the width of a gate opening
 // Builds one area. Returns { group, blockers, plants: [{mesh, spots}], gate, lava: [spots] }
 export function buildArea(a, scene) {
-  const g = new THREE.Group(), r = rng(2026 + a.i * 71), blockers = [], plants = [], S = SURF[a.id], rock = rockMat(S.rock); scene.add(g); g.add(buildGround(a));
+  const g = new THREE.Group(), r = rng(2026 + a.i * 71), blockers = [], plants = [], sets = [], S = SURF[a.id], rock = rockMat(S.rock); scene.add(g); g.add(buildGround(a));
   const clearings = [{ ...a.camp, r: a.i ? 12 : 15 }, a.arena, ...a.eggs.map(e => ({ ...e, r: 2 })), ...a.boosts.map(b => ({ x: b[0], z: b[1], r: 2 })), { x: 0, z: a.z0 - 5, r: 8 }, { x: 0, z: a.z1 + 5, r: 8 }];
   const all = [], place = (count, pad, test, out = false) => {
     const list = []; let tries = 0, z0 = a.z0 + (a.i ? -7 : 14), z1 = a.z1 + (a.i < AREAS.length - 1 ? 7 : -14);
@@ -130,10 +152,11 @@ export function buildArea(a, scene) {
     geos = [].concat(geos); mats = [].concat(mats); if (!spots.length) return null; let first;
     geos.forEach((geo, k) => { const im = new THREE.InstancedMesh(geo, mats[k], spots.length); im.frustumCulled = false; if (k) im.instanceMatrix = first.instanceMatrix; else first = im; g.add(im); });
     spots.forEach((s, i) => { const k = size(); q.setFromAxisAngle(up, r() * 6.28); sc.set(k, k * tall * (.85 + r() * .3), k); m4.compose(new THREE.Vector3(s.x, y, s.z), q, sc); first.setMatrixAt(i, m4); if (rad) blockers.push({ x: s.x, z: s.z, r: rad * k }); });
+    sets.push(first.set = new Scatter(g.children.slice(-geos.length), spots, Math.max(...geos.map(q => { q.computeBoundingSphere(); return q.boundingSphere.center.length() + q.boundingSphere.radius; }))));
     return first;
   };
   const range = (lo, hi) => () => lo + r() * (hi - lo), dry = (x, z) => mix(a, x, z)[1] < .3, wet = (x, z) => mix(a, x, z)[1] > .75;
-  const soft = (geo, mat, spots, size) => { const mesh = inst(geo, mat, spots, size); if (mesh) plants.push({ mesh, spots, t: spots.map(() => 0), base: [] }); };
+  const soft = (geo, mat, spots, size) => { const mesh = inst(geo, mat, spots, size); if (mesh) plants.push({ set: mesh.set, spots, t: spots.map(() => 0), base: [] }); };
   let lava = [];
   if (a.id === 'meadow') {
     inst(palmGeo(), [vc, leafMat('#ffffff')], place(44, 1.2), range(.9, 1.4), .55); soft(fernGeo(), leafMat('#ffffff'), place(90, .3), range(.8, 1.6));
@@ -164,7 +187,7 @@ export function buildArea(a, scene) {
   // stones around the boss's ring, open at the front and at the back where the gate is
   const ring = []; for (let i = 0; i < 28; i++) { const an = i / 28 * 6.283, off = Math.abs(Math.sin(an)) > .93; if (off) continue; ring.push({ x: a.arena.x + Math.cos(an) * (a.arena.r + 1.5), z: a.arena.z + Math.sin(an) * (a.arena.r + 1.5) }); }
   inst(rockGeo(8), rock, ring, range(1.4, 2.3), .85);
-  return { group: g, blockers, plants, lava, gate: top ? null : makeGate(a, g) };
+  return { group: g, blockers, plants, sets, lava, gate: top ? null : makeGate(a, g) };
 }
 
 function makeGate(a, parent) {

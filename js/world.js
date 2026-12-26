@@ -2,6 +2,7 @@
 import * as THREE from '../lib/three.module.js';
 import { GLTFLoader } from '../lib/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from '../lib/jsm/utils/SkeletonUtils.js';
+import { quality, fit } from './quality.js';
 import { mergeVertices } from '../lib/jsm/utils/BufferGeometryUtils.js';
 
 // ---------- small helpers ----------
@@ -152,7 +153,7 @@ async function loadSkin(key) {
   try { skinCfg = skinCfg || fetch('skins/skins.json').then(r => r.json()); const cfg = await skinCfg, sk = cfg.skins[key]; if (!sk) return;
     const src = lib[sk.model], P = cfg.proj[sk.model]; if (!src || !P) return;
     const tex = await new THREE.TextureLoader().loadAsync(sk.file), v = new THREE.Vector3();
-    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    fit(tex).colorSpace = THREE.SRGBColorSpace; tex.anisotropy = quality.light ? 1 : 4;
     if (!src.hasUv) {
       src.hasUv = true; src.scene.updateMatrixWorld(true);
       src.scene.traverse(m => {
@@ -185,7 +186,7 @@ function shine(m, rim, bright, rimColor = '#fff1c2') {
 }
 function skinMat(key, tint = '#ffffff', glow = 0, own = false) {
   const sk = skins[key], id = tint + glow; let m = own ? null : sk.mats.get(id);
-  if (!m) { m = new THREE.MeshLambertMaterial({ map: sk.tex, color: tint }); if (glow) shine(m, glow, 1 + glow * .22); if (!own) sk.mats.set(id, m); }
+  if (!m) { m = new THREE.MeshLambertMaterial({ map: sk.tex, color: tint }); if (glow && quality.light && glow <= .4) m.color.multiplyScalar(1 + glow * .22); else if (glow) shine(m, glow, 1 + glow * .22); if (!own) sk.mats.set(id, m); }
   return m;
 }
 // a soft pool of coloured light on the ground under a dinosaur
@@ -258,7 +259,7 @@ export function makeDino(model, length, opts = {}) {
   for (const m of meshes) {
     m.renderOrder = 2;
     m.material = opts.skin && skins[opts.skin] ? skinMat(opts.skin, opts.tint, opts.glow || 0, opts.own) : shine(new THREE.MeshLambertMaterial({ color: opts.flat || '#8a9a8a' }), .5, 1);
-    if (opts.xray) {
+    if (opts.xray && (!quality.light || opts.own)) {      // seen through trees; only the leader in the lighter look
       const x = new THREE.SkinnedMesh(m.geometry, xray(opts.xray)); x.bind(m.skeleton, m.bindMatrix); x.frustumCulled = false; x.renderOrder = 1;
       m.parent.add(x);
     }

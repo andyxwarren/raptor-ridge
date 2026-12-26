@@ -31,6 +31,8 @@ var Trouble = (function () {
   var GENERAL = 'Something went wrong while the game was starting.';
   window.addEventListener('error', function (e) { if (!window.__ready && e.message) tell(GENERAL, e.message + ' (' + String(e.filename).split('/').pop().split('?')[0] + ' ' + e.lineno + ')'); });
   window.addEventListener('unhandledrejection', function (e) { if (!window.__ready) tell(GENERAL, String(e.reason && e.reason.message || e.reason)); });
+  // The game needs WebGL 2, which came with iPadOS 15. Older ones may not even be able to read the game's code, so say so here.
+  document.addEventListener('DOMContentLoaded', function () { if (typeof WebGL2RenderingContext === 'undefined') tell('This game needs a newer device or a newer version of its software. An iPad needs iPadOS 15 or later: look in Settings, General, Software Update.', 'no WebGL 2'); });
   setTimeout(function () { if (!window.__ready) tell('This is taking a long time. Check the internet connection, then try again.', 'not ready after 60 seconds, ' + document.getElementById('loading').textContent); }, 60000);
 
   return { tell: tell, crashes: crashes, clear: function () { var b = document.getElementById('trouble'); if (b) b.parentNode.removeChild(b); told = false; } };
