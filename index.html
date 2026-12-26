@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Raptor Ridge</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Raptor Ridge"><meta name="theme-color" content="#2c6a1e">
+<link rel="stylesheet" href="style.css?v=081be8f982">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud" class="hidden">
+  <div id="tl">
+    <div id="lvl"><small>Lv</small><b id="lvlN">1</b></div>
+    <div id="bars">
+      <div id="hp"><i id="hpFill"></i><span id="hpTxt">100/100</span></div>
+      <div id="pow"><img class="ui" src="ui/power.webp" alt=""><b id="powN">0</b></div>
+    </div>
+  </div>
+  <div id="tr">
+    <div class="cnt"><img class="ui" src="ui/food.webp" alt=""><b id="foodN">0</b></div>
+    <div class="cnt"><img class="ui" src="ui/amber.webp" alt=""><b id="amberN">0</b></div>
+    <div class="cnt"><img class="ui" src="ui/crystals.webp" alt=""><b id="crysN">0</b></div>
+    <button id="menuBtn" aria-label="Settings"><img class="ui" src="ui/settings.webp" alt=""></button>
+  </div>
+  <div id="goal"><div id="starBar"><i id="starFill"></i><span><img class="ui" src="ui/star.webp" alt=""> <b id="starTxt"></b></span></div><button id="mission"><span id="misIc"></span><span id="misTxt"></span><b id="misCnt"></b></button></div>
+  <div id="boosts"></div>
+  <div id="bossBar" class="hidden"><span id="bossName"></span><div><i id="bossFill"></i></div></div>
+  <div id="cargo"><i id="cargoFill"></i><span id="cargoTxt">Cargo 0/20</span><u id="runFill"></u></div>
+  <div id="arrow"><div id="arrowTip">➤</div><span id="arrowTxt"></span></div>
+  <div id="bl">
+    <button id="mapBtn"><span><img class="ui" src="ui/map.webp" alt=""></span><small>Map</small></button>
+    <button id="homeBtn"><span><img class="ui" src="ui/egg1.webp" alt=""></span><small>Home</small><em id="homeDot"></em></button>
+  </div>
+  <div id="br">
+    <button id="packBtn"><span><img class="ui" src="ui/pack.webp" alt=""></span><small>Pack</small><em id="packDot"></em></button>
+    <button id="growBtn"><span><img class="ui" src="ui/grow.webp" alt=""></span><small>Grow</small><em id="growDot"></em></button>
+  </div>
+  <div id="toast"></div>
+</div>
+<div id="bars3d"></div>
+<div id="panel" class="hidden"><div id="panelBox"><button id="panelX">✕</button><h2 id="panelT"></h2><div id="panelBody"></div></div></div>
+<div id="hop"></div>
+<div id="start">
+  <div id="startBox">
+    <h1>Raptor Ridge</h1>
+    <p id="loading">Waking the dinosaurs…</p>
+    <div id="startBody"></div>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+    <button id="update" hidden></button>
+    <small id="ver">Version 1.0</small>
+  </div>
+</div>
+<script>
+const Files = {"version":"92ee65","built":1798303702,"files":{"ground/ash.webp":"73e1884573","ground/canyon.webp":"6eaa6688d8","ground/earth.webp":"0f02448035","ground/forest.webp":"a8165e2d42","ground/grass.webp":"3262f75c69","ground/ground.json":"c8f2cb4d07","ground/lava.webp":"3cc45d9286","ground/lavarock.webp":"5b76d61f72","ground/leaf.webp":"fa749cf242","ground/moss.webp":"a03847d7ee","ground/mud.webp":"d63c3d55f3","ground/path.webp":"6c40ed67b5","ground/redrock.webp":"010749f205","ground/rock.webp":"2457dae58e","ground/straw.webp":"424c0d657c","ground/water.webp":"5e39b3ea82","icon-180.png":"bc5c70dfbd","icon-192.png":"2a91e2ba42","js/bosses.js":"ddef0f9ccf","js/data.js":"ce9823c91b","js/fx.js":"c9b5dc4baf","js/land.js":"35a7415ba2","js/main.js":"f80ab61d01","js/save.js":"058cecce7f","js/sound.js":"ac022a4269","js/update.js":"b849ba950b","js/weather.js":"69177a1e2e","js/world.js":"a10963d3f5","lib/jsm/loaders/GLTFLoader.js":"cbb6cc2ce6","lib/jsm/utils/BufferGeometryUtils.js":"4e85809542","lib/jsm/utils/SkeletonUtils.js":"982737ee00","lib/three.core.js":"d1b3990884","lib/three.module.js":"b730f5a419","manifest.json":"e2a5f13dc7","models/Apatosaurus.glb":"a6e7fd1037","models/Parasaurolophus.glb":"d2d6870dbe","models/QUATERNIUS-LICENCE.txt":"20b983ae0e","models/Stegosaurus.glb":"3d39974453","models/TRex.glb":"421ae175e5","models/Triceratops.glb":"c9a2bd640c","models/Velociraptor.glb":"a3e818c4a6","skins/ashback.webp":"635b8eee4b","skins/bigrumble.webp":"9aa70f5d22","skins/blaze.webp":"dc674d7282","skins/bogneck.webp":"f8bae5bd35","skins/bumper.webp":"226c0f4ea4","skins/cinderneck.webp":"e68aa16b04","skins/dash.webp":"3eab42fe31","skins/emberclaw.webp":"c88322afa8","skins/frosty.webp":"692348b7ac","skins/hooter.webp":"b8d628bbec","skins/hornhead.webp":"12651d23db","skins/inferno.webp":"6e1db05af1","skins/leader.webp":"18aa2aec47","skins/leader2.webp":"9afbfccdd5","skins/leader3.webp":"be1c5a2f82","skins/leader4.webp":"a6d98e809a","skins/longneck.webp":"a56fb5f517","skins/melody.webp":"b70925a344","skins/mudsnapper.webp":"478b164061","skins/plodder.webp":"00a4fb2358","skins/rockback.webp":"e93a324760","skins/sandskipper.webp":"2383b61376","skins/scuttler.webp":"05c2bbc71a","skins/skins.json":"26e63a5f6a","skins/spike.webp":"3a9fce6f5e","skins/spikeking.webp":"30b63b69cd","skins/stretch.webp":"14b73e5dd6","skins/swamphorn.webp":"812ff3f92e","skins/thunderhorn.webp":"f546f0cb4e","skins/tooter.webp":"c08d507f61","skins/zippy.webp":"b3164718b6","style.css":"081be8f982","ui/amber.webp":"0e5047b202","ui/book.webp":"9f032f600a","ui/bot.webp":"01bbd6a37e","ui/camp.webp":"4609ea8673","ui/cargo.webp":"16f9e6b9e8","ui/chest.webp":"9cf09d9696","ui/crown.webp":"c5aa3c61c8","ui/crystals.webp":"13c699b155","ui/egg1.webp":"e00146fa31","ui/egg2.webp":"673e61fa1f","ui/egg3.webp":"a429272c76","ui/egg4.webp":"ead55c4441","ui/egg5.webp":"f79ad97825","ui/face/ashback.webp":"38fb8c772a","ui/face/bigrumble.webp":"d3814edbe1","ui/face/blaze.webp":"a583931e29","ui/face/bogneck.webp":"a1c9eb03fd","ui/face/bumper.webp":"dc91a7b3cf","ui/face/cinderneck.webp":"f2b04130c1","ui/face/dash.webp":"7857ce5b78","ui/face/emberclaw.webp":"88f827868c","ui/face/frosty.webp":"ae527ed1b9","ui/face/hooter.webp":"7c6eff7dcb","ui/face/hornhead.webp":"f02184b5e3","ui/face/inferno.webp":"3ff7959a41","ui/face/leader.webp":"9b181386ad","ui/face/leader2.webp":"7e7ac410e8","ui/face/leader3.webp":"9e0195f9fd","ui/face/leader4.webp":"38abf93aa8","ui/face/longneck.webp":"1b0fc76438","ui/face/melody.webp":"f93b85dd7e","ui/face/mudsnapper.webp":"18a9fea527","ui/face/plodder.webp":"dd33b38c40","ui/face/rockback.webp":"335bd49d55","ui/face/sandskipper.webp":"ad35bf8c22","ui/face/scuttler.webp":"a9e750935a","ui/face/spike.webp":"1bfaefef31","ui/face/spikeking.webp":"38e2119ab3","ui/face/stretch.webp":"cbb4a1ce15","ui/face/swamphorn.webp":"abb7c115ce","ui/face/thunderhorn.webp":"359fa9744a","ui/face/tooter.webp":"71cd87d81b","ui/face/zippy.webp":"f4e91f9808","ui/food.webp":"93880503fe","ui/gate.webp":"7092cd5d93","ui/gateopen.webp":"4611b3041f","ui/grow.webp":"e8d89e68d9","ui/hat.webp":"e4ccee9642","ui/health.webp":"9fe24d0a94","ui/map.webp":"68e4f685bd","ui/missions.webp":"1951855d81","ui/nests.webp":"edfea3301f","ui/pack.webp":"a7d4457bd5","ui/paint.webp":"4d1ca5d34f","ui/power.webp":"af65c2e831","ui/settings.webp":"056644a88e","ui/star.webp":"da66a321b7","ui/title.webp":"2e28ebc8e8","ui/trophy.webp":"7e7c5750f2","ui/wings.webp":"7509da1d95"}};
+window.addEventListener('error', e => { if (e.target.tagName === 'SCRIPT' && !location.search.includes('saved')) location.replace('./?saved'); }, true);
+</script>
+<script src="js/update.js?v=b849ba950b"></script>
+<script type="module" src="js/main.js?v=f80ab61d01"></script>
+</body>
+</html>

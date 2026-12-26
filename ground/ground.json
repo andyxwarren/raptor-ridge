@@ -1,0 +1,32 @@
+{
+ "grass": "ground/grass.webp",
+ "earth": "ground/earth.webp",
+ "path": "ground/path.webp",
+ "forest": "ground/forest.webp",
+ "straw": "ground/straw.webp",
+ "mud": "ground/mud.webp",
+ "rock": "ground/rock.webp",
+ "canyon": "ground/canyon.webp",
+ "redrock": "ground/redrock.webp",
+ "moss": "ground/moss.webp",
+ "water": "ground/water.webp",
+ "ash": "ground/ash.webp",
+ "lavarock": "ground/lavarock.webp",
+ "lava": "ground/lava.webp",
+ "real": [
+  "ash",
+  "canyon",
+  "earth",
+  "forest",
+  "grass",
+  "lava",
+  "lavarock",
+  "moss",
+  "mud",
+  "path",
+  "redrock",
+  "rock",
+  "straw",
+  "water"
+ ]
+}

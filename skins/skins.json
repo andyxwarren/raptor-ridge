@@ -1,0 +1,198 @@
+{
+ "proj": {
+  "Parasaurolophus": {
+   "sc": 0.0075588240078425925,
+   "cx": -1.545438778847552,
+   "cy": 2.989736705424038,
+   "W": 1920,
+   "H": 1080
+  },
+  "Triceratops": {
+   "sc": 0.012318666835322196,
+   "cx": -1.1611974950977881,
+   "cy": 4.716256326262055,
+   "W": 1920,
+   "H": 1080
+  },
+  "Stegosaurus": {
+   "sc": 0.013961661411054397,
+   "cx": -3.850657076927093,
+   "cy": 5.308180594223056,
+   "W": 1920,
+   "H": 1080
+  },
+  "Apatosaurus": {
+   "sc": 0.030121961294735336,
+   "cx": -1.7093522782378177,
+   "cy": 5.8392247765512675,
+   "W": 1920,
+   "H": 1080
+  },
+  "TRex": {
+   "sc": 0.018792136207700323,
+   "cx": -1.086960605688203,
+   "cy": 7.6124999622452005,
+   "W": 1920,
+   "H": 1080
+  },
+  "Velociraptor": {
+   "sc": 0.008040398716378157,
+   "cx": -1.4740501186212578,
+   "cy": 2.756905441280823,
+   "W": 1920,
+   "H": 1080
+  }
+ },
+ "skins": {
+  "leader": {
+   "model": "Velociraptor",
+   "file": "skins/leader.webp",
+   "real": true
+  },
+  "zippy": {
+   "model": "Velociraptor",
+   "file": "skins/zippy.webp",
+   "real": true
+  },
+  "scuttler": {
+   "model": "Velociraptor",
+   "file": "skins/scuttler.webp",
+   "real": true
+  },
+  "bumper": {
+   "model": "Triceratops",
+   "file": "skins/bumper.webp",
+   "real": true
+  },
+  "hornhead": {
+   "model": "Triceratops",
+   "file": "skins/hornhead.webp",
+   "real": true
+  },
+  "plodder": {
+   "model": "Stegosaurus",
+   "file": "skins/plodder.webp",
+   "real": true
+  },
+  "longneck": {
+   "model": "Apatosaurus",
+   "file": "skins/longneck.webp",
+   "real": true
+  },
+  "bigrumble": {
+   "model": "TRex",
+   "file": "skins/bigrumble.webp",
+   "real": true
+  },
+  "tooter": {
+   "model": "Parasaurolophus",
+   "file": "skins/tooter.webp",
+   "real": true
+  },
+  "leader2": {
+   "model": "Velociraptor",
+   "file": "skins/leader2.webp",
+   "real": true
+  },
+  "leader3": {
+   "model": "Velociraptor",
+   "file": "skins/leader3.webp",
+   "real": true
+  },
+  "leader4": {
+   "model": "Velociraptor",
+   "file": "skins/leader4.webp",
+   "real": true
+  },
+  "sandskipper": {
+   "model": "Velociraptor",
+   "file": "skins/sandskipper.webp",
+   "real": true
+  },
+  "hooter": {
+   "model": "Parasaurolophus",
+   "file": "skins/hooter.webp",
+   "real": true
+  },
+  "rockback": {
+   "model": "Stegosaurus",
+   "file": "skins/rockback.webp",
+   "real": true
+  },
+  "thunderhorn": {
+   "model": "Triceratops",
+   "file": "skins/thunderhorn.webp",
+   "real": true
+  },
+  "spike": {
+   "model": "Stegosaurus",
+   "file": "skins/spike.webp",
+   "real": true
+  },
+  "stretch": {
+   "model": "Apatosaurus",
+   "file": "skins/stretch.webp",
+   "real": true
+  },
+  "mudsnapper": {
+   "model": "Velociraptor",
+   "file": "skins/mudsnapper.webp",
+   "real": true
+  },
+  "swamphorn": {
+   "model": "Triceratops",
+   "file": "skins/swamphorn.webp",
+   "real": true
+  },
+  "bogneck": {
+   "model": "Apatosaurus",
+   "file": "skins/bogneck.webp",
+   "real": true
+  },
+  "spikeking": {
+   "model": "Stegosaurus",
+   "file": "skins/spikeking.webp",
+   "real": true
+  },
+  "dash": {
+   "model": "Velociraptor",
+   "file": "skins/dash.webp",
+   "real": true
+  },
+  "melody": {
+   "model": "Parasaurolophus",
+   "file": "skins/melody.webp",
+   "real": true
+  },
+  "emberclaw": {
+   "model": "Velociraptor",
+   "file": "skins/emberclaw.webp",
+   "real": true
+  },
+  "ashback": {
+   "model": "Stegosaurus",
+   "file": "skins/ashback.webp",
+   "real": true
+  },
+  "cinderneck": {
+   "model": "Apatosaurus",
+   "file": "skins/cinderneck.webp",
+   "real": true
+  },
+  "inferno": {
+   "model": "TRex",
+   "file": "skins/inferno.webp",
+   "real": true
+  },
+  "blaze": {
+   "model": "TRex",
+   "file": "skins/blaze.webp",
+   "real": true
+  },
+  "frosty": {
+   "model": "Triceratops",
+   "file": "skins/frosty.webp",
+   "real": true
+  }
+ }
+}
