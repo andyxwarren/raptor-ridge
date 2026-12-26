@@ -1,7 +1,7 @@
 // Boss fights. Every attack first draws a red, orange or green shape on the ground, so a child can see where not to stand.
 // Each attack is a small script: "yield* wait(t)" means carry on t seconds later.
-import * as THREE from '../lib/three.module.js?v=b730f5a419';
-import { playAnim, emojiSprite, glowDisc } from './world.js?v=a10963d3f5';
+import * as THREE from '../lib/three.module.js';
+import { playAnim, emojiSprite, glowDisc } from './world.js';
 
 function* wait(t, each) { while (t > 0) { const dt = yield; t -= dt; if (each) each(dt, t); } }
 

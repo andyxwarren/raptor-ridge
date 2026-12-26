@@ -1,8 +1,8 @@
 // The land of Raptor Ridge: four areas in a row going north, each with its own ground, plants and rocks,
 // a wall with a gate at its far end, a camp near its start and a ring of stones around its boss.
-import * as THREE from '../lib/three.module.js?v=b730f5a419';
-import { AREAS } from './data.js?v=ce9823c91b';
-import { rng, fbm, colored, merge, palmGeo, fernGeo, rockGeo, leafGeo, ringMesh, glowDisc, emojiSprite } from './world.js?v=a10963d3f5';
+import * as THREE from '../lib/three.module.js';
+import { AREAS } from './data.js';
+import { rng, fbm, colored, merge, palmGeo, fernGeo, rockGeo, leafGeo, ringMesh, glowDisc, emojiSprite } from './world.js';
 
 export const MAP = { minX: -62, maxX: 62, minZ: AREAS[AREAS.length - 1].z1, maxZ: 30 };
 const smooth = THREE.MathUtils.smoothstep, clamp = THREE.MathUtils.clamp;

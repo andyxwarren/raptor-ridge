@@ -1,6 +1,6 @@
 // The sky of Raptor Ridge: day and night, and each area's own weather. One small cloud of points that follows the camera.
-import * as THREE from '../lib/three.module.js?v=b730f5a419';
-import { landLight, landTime } from './land.js?v=35a7415ba2';
+import * as THREE from '../lib/three.module.js';
+import { landLight, landTime } from './land.js';
 
 const C = c => new THREE.Color(c);
 // how each time of day looks: sun colour and strength, sky colour, tint of the air, tint of the land

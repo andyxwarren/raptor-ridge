@@ -1,6 +1,6 @@
 // Sparkles for Raptor Ridge: one small pool of glowing stars, drawn in a single pass,
 // so bursts stay cheap on an older iPad.
-import * as THREE from '../lib/three.module.js?v=b730f5a419';
+import * as THREE from '../lib/three.module.js';
 
 export function makeFx(scene, max = 260) {
   const pos = new Float32Array(max * 3), col = new Float32Array(max * 3), size = new Float32Array(max), fade = new Float32Array(max);

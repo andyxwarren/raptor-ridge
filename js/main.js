@@ -1,13 +1,13 @@
 // Raptor Ridge: the game itself. Tables are in data.js, the land in land.js, models in world.js, boss fights in bosses.js.
-import * as THREE from '../lib/three.module.js?v=b730f5a419';
-import { makeSound } from './sound.js?v=ac022a4269';
-import { makeFx } from './fx.js?v=c9b5dc4baf';
-import { AREAS, FORMS, PALS, NAMES, RIVALS, BOSSES, MISSIONS, UPG, DIFF, BOOSTS, BUILD, TRAIN, HATS, COLOURS } from './data.js?v=ce9823c91b';
-import { rng, ringMesh, blobShadow, dotSprite, emojiSprite, glowDisc, picSprite, loadModels, loadSkins, makeDino, playAnim } from './world.js?v=a10963d3f5';
-import { MAP, areaAt, buildArea, makeCamp, pushWalls, inWater } from './land.js?v=35a7415ba2';
-import { makeSky } from './weather.js?v=69177a1e2e';
-import { makeBosses } from './bosses.js?v=ddef0f9ccf';
-import { save as store, PLAYERS, MAX, isTest as TEST } from './save.js?v=058cecce7f';
+import * as THREE from '../lib/three.module.js';
+import { makeSound } from './sound.js';
+import { makeFx } from './fx.js';
+import { AREAS, FORMS, PALS, NAMES, RIVALS, BOSSES, MISSIONS, UPG, DIFF, BOOSTS, BUILD, TRAIN, HATS, COLOURS } from './data.js';
+import { rng, ringMesh, blobShadow, dotSprite, emojiSprite, glowDisc, picSprite, loadModels, loadSkins, makeDino, playAnim } from './world.js';
+import { MAP, areaAt, buildArea, makeCamp, pushWalls, inWater } from './land.js';
+import { makeSky } from './weather.js';
+import { makeBosses } from './bosses.js';
+import { save as store, PLAYERS, MAX, isTest as TEST } from './save.js';
 
 const $ = id => document.getElementById(id), V2 = (x, z) => ({ x, z }), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, rand = rng(99);
@@ -46,8 +46,13 @@ const stat = {
 };
 
 // ---------- three.js ----------
-const canvas = $('view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: TEST });
-let pixelCap = Math.min(window.devicePixelRatio || 1, 2); try { pixelCap = Math.min(pixelCap, +localStorage.getItem('raptor-ridge-sharp') || 9); } catch (e) { }
+// after a crash the picture starts softer, which needs far less memory
+const canvas = $('view'), light = Trouble.crashes; let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: !light, powerPreference: 'high-performance', preserveDrawingBuffer: TEST }); }
+catch (e) { Trouble.tell('This device can’t draw the game’s 3D pictures. On an iPad, look for an update in Settings, General, Software Update.', e.message); throw e; }
+canvas.addEventListener('webglcontextlost', () => { if (playing) save(); setTimeout(() => { if (renderer.getContext().isContextLost()) Trouble.tell('The device ran short of memory. Your game is saved.', 'drawing stopped'); }, 4000); });
+canvas.addEventListener('webglcontextrestored', () => Trouble.clear());
+let pixelCap = Math.min(window.devicePixelRatio || 1, [2, 1.5, 1][light]); try { pixelCap = Math.min(pixelCap, +localStorage.getItem('raptor-ridge-sharp') || 9); } catch (e) { }
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#9ad0ee'); scene.fog = new THREE.Fog('#9ad0ee', 62, 118);
 const camera = new THREE.PerspectiveCamera(38, 1, 1, 170);
 const sky = makeSky(scene), fx = makeFx(scene);
@@ -545,9 +550,10 @@ $('startBody').addEventListener('click', e => {
   if (D.p) { pickP = D.p; showGames(D.p); } else if (D.act === 'back') showPlayers(); else if (D.act === 'new') showDiffs(p); else if (D.act === 'copy') { store.copy(p, D.id); showGames(p); } else if (D.act === 'file') store.file(p, D.id);
   else if (D.act === 'del') { if (b.classList.contains('sure')) { store.remove(p, D.id); if (store.games(p).length) showGames(p); else showPlayers(); } else { b.classList.add('sure'); b.textContent = 'Sure?'; setTimeout(() => { b.classList.remove('sure'); b.textContent = '🗑️'; }, 3000); } }
   else if (D.act === 'open') { const f = $('file'); f.value = ''; f.onchange = async () => { const g = f.files[0] && await store.open(p, f.files[0]); if (g) showGames(p); else startMsg('That file did not open as a saved game.'); }; f.click(); }
-  else if (D.play) begin(p, D.play); else if (D.d !== undefined) { const g = store.add(p, fresh(+D.d)); if (g) begin(p, g.id); else startMsg('This player has six saved games already. Delete one first.'); }
+  else if (D.play) start(p, D.play); else if (D.d !== undefined) { const g = store.add(p, fresh(+D.d)); if (g) start(p, g.id); else startMsg('This player has six saved games already. Delete one first.'); }
 });
 function startMsg(t) { const m = $('loading'); m.textContent = t; m.classList.remove('hidden'); setTimeout(() => m.classList.add('hidden'), 3500); }
+const start = (p, id) => begin(p, id).catch(e => { Trouble.tell('Something went wrong while the game was starting.', e.message); console.error(e); });
 async function begin(p, id) {
   const g = store.find(p, id); S = tidy(g.S); who = { p, id }; $('startBody').classList.add('hidden'); $('loading').classList.remove('hidden'); $('loading').textContent = 'Waking the dinosaurs…';
   await loadSkins([FORMS[S.form].skin, ...S.friends]); if (FORMS[S.form + 1]) loadSkins([FORMS[S.form + 1].skin]);
@@ -565,6 +571,6 @@ async function boot() {
   await loadModels(p => $('loading').textContent = `Waking the dinosaurs… ${Math.round(p * 100)}%`); if (TEST) await loadSkins([...FORMS.map(f => f.skin), ...Object.keys(PALS), ...Object.keys(RIVALS), ...Object.keys(BOSSES)]);
   $('loading').classList.add('hidden'); if (store.db.last && store.find(store.db.last.p, store.db.last.id)) showGames(store.db.last.p); else showPlayers();
   if (!TEST) requestAnimationFrame(frame);
-  window.__game = { info: renderer.info, stick, keys, stat, step: dt => { if (playing) step(dt); }, land, creatures, pals, pieces, eggs, spots: HOME, attackHit, giveBoost, missionTarget, curMission, claim, missionEvent, needArea, moveTo, openGate, hopTo, rematch, special, sky, updateCamera, openMap, openPack, openDress, openHome, openGrow, openMenu, closePanel, boosts, get S() { return S; }, get leader() { return leader; }, get paused() { return paused; }, start(diff = 1, patch = {}) { S = tidy(Object.assign(fresh(diff), patch)); startWorld(); needArea(leader.area); go(); } }; window.__ready = true;
+  window.__game = { info: renderer.info, stick, keys, stat, step: dt => { if (playing) step(dt); }, land, creatures, pals, pieces, eggs, spots: HOME, attackHit, giveBoost, missionTarget, curMission, claim, missionEvent, needArea, moveTo, openGate, hopTo, rematch, special, sky, updateCamera, openMap, openPack, openDress, openHome, openGrow, openMenu, closePanel, boosts, get S() { return S; }, get leader() { return leader; }, get paused() { return paused; }, start(diff = 1, patch = {}) { S = tidy(Object.assign(fresh(diff), patch)); startWorld(); needArea(leader.area); go(); } }; window.__ready = true; Trouble.clear();
 }
-boot().catch(e => { $('loading').classList.remove('hidden'); $('loading').textContent = 'Something went wrong: ' + e.message; console.error(e); });
+boot().catch(e => { Trouble.tell('Something went wrong while the game was starting.', e.message); console.error(e); });

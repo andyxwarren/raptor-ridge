@@ -1,8 +1,8 @@
 // Shapes, sprites and dinosaur models for Raptor Ridge. The land itself is in land.js.
-import * as THREE from '../lib/three.module.js?v=b730f5a419';
-import { GLTFLoader } from '../lib/jsm/loaders/GLTFLoader.js?v=cbb6cc2ce6';
-import { clone as cloneSkinned } from '../lib/jsm/utils/SkeletonUtils.js?v=982737ee00';
-import { mergeVertices } from '../lib/jsm/utils/BufferGeometryUtils.js?v=4e85809542';
+import * as THREE from '../lib/three.module.js';
+import { GLTFLoader } from '../lib/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from '../lib/jsm/utils/SkeletonUtils.js';
+import { mergeVertices } from '../lib/jsm/utils/BufferGeometryUtils.js';
 
 // ---------- small helpers ----------
 export function rng(seed) {
